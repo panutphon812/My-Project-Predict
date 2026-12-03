@@ -50,6 +50,10 @@ data/processed/ outputs/ models/   ไฟล์ที่สคริปต์ส
 
 ## เปิดเว็บแอป
 
+วิธีง่ายสุด: ดับเบิลคลิก `เปิดเว็บ.bat` (เปิดเว็บและเบราว์เซอร์ให้อัตโนมัติ) ลำดับการเดโมอยู่ใน `docs/เช็กลิสต์เดโม.md`
+
+หรือรันเอง:
+
 ```powershell
 .venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 ```
