@@ -19,3 +19,8 @@ data/
 
 # ไฟล์ชั่วคราวจากเครื่องมือถ่ายภาพหน้าจอ
 .playwright-mcp/
+
+# รหัสผ่าน/connection string (ห้ามขึ้น GitHub)
+Password.txt
+*.env
+.env
