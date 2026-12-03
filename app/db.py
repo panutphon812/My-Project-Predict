@@ -129,6 +129,19 @@ class _PgCursor:
         return None
 
 
+class _PgDbapiCursor:
+    def __init__(self, cur, translate):
+        self._cur = cur
+        self._translate = translate
+
+    def execute(self, sql, params=None):
+        self._cur.execute(self._translate(sql), None if params is None else tuple(_plain(v) for v in params))
+        return self
+
+    def __getattr__(self, name):   # description, fetchall, fetchmany, close ...
+        return getattr(self._cur, name)
+
+
 class _PgConnection:
     """ห่อ psycopg ให้มีหน้าตาเหมือน sqlite3.Connection เท่าที่แอปใช้ (execute/executemany/commit/rollback)"""
     def __init__(self, url: str):
@@ -148,6 +161,10 @@ class _PgConnection:
         cur = self._conn.cursor()
         cur.executemany(self._sql(sql), [tuple(_plain(v) for v in row) for row in seq])
         return _PgCursor(cur)
+
+    def cursor(self):
+        """cursor แบบ DBAPI สำหรับ pandas.read_sql_query (แปลง ? เป็น %s ให้)"""
+        return _PgDbapiCursor(self._conn.cursor(), self._sql)
 
     def commit(self):
         self._conn.commit()
