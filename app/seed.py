@@ -24,7 +24,23 @@ INITIAL_STOCK_DAYS = 7
 DEMO_HOLDBACK_DAYS = 7           # เก็บยอดขายจริง 7 วันสุดท้ายไว้ให้สาธิตการอัปโหลดเพิ่มทีละวัน
 
 
+SNAPSHOT_TABLES = ("settings", "products", "suppliers", "offers", "sales")   # ลำดับนี้เคารพ foreign key
+
+
+def restore_snapshot(db_path=None) -> dict:
+    """คืนค่าข้อมูลเดโมจากตารางสำเนา demo_* ในฐานข้อมูล (ใช้บนเซิร์ฟเวอร์ที่ไม่มีไฟล์ M5 ต้นฉบับ)"""
+    with session(db_path) as conn:
+        for t in ("plan_lines", "forecasts", "inbound", "offers", "suppliers", "sales", "products", "settings"):
+            conn.execute(f"DELETE FROM {t}")
+        for t in SNAPSHOT_TABLES:
+            conn.execute(f"INSERT INTO {t} SELECT * FROM demo_{t}")
+        r = conn.execute("SELECT COUNT(DISTINCT item_id) AS i, COUNT(*) AS n, MAX(date) AS d FROM sales").fetchone()
+    return {"items": r["i"], "rows": r["n"], "last_date": r["d"]}
+
+
 def seed_demo(db_path=None) -> dict:
+    if not SALES_FILE.exists():   # เซิร์ฟเวอร์ออนไลน์ไม่มีไฟล์ข้อมูลดิบ ใช้สำเนาเดโมในฐานข้อมูลแทน
+        return restore_snapshot(db_path)
     selected = pd.read_csv(SELECTED_FILE)
     main = selected[selected["role"] == "main"]
     items = main["item_id"].tolist()

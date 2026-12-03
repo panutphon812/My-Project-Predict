@@ -250,3 +250,37 @@ def test_upload_bad_date_explains_format(fresh):
     df.loc[0, "date"] = "31/02/2016"
     r = fresh.post("/upload", files={"file": ("bad.csv", io.BytesIO(csv_bytes(df)), "text/csv")}, data={"mode": "replace"})
     assert "ไม่ผ่านการตรวจสอบ" in r.text and "31/02/2016" in r.text and "22/05/2016" in r.text
+
+
+def test_password_required_when_set(client, monkeypatch):
+    """ตั้ง STOCKSIGHT_PASSWORD แล้วต้องใส่รหัสผ่าน ยกเว้น /healthz และ /ping สำหรับตัวปลุกเว็บ"""
+    import base64
+
+    import app.main as m
+    monkeypatch.setattr(m, "_WEB_PASSWORD", "demo-pass")
+    assert client.get("/").status_code == 401
+    assert client.get("/healthz").status_code == 200
+    assert client.get("/ping").json()["products"] > 0
+    bad = base64.b64encode(b"x:wrong").decode()
+    assert client.get("/", headers={"Authorization": f"Basic {bad}"}).status_code == 401
+    ok = base64.b64encode(b"admin:demo-pass").decode()
+    assert client.get("/", headers={"Authorization": f"Basic {ok}"}).status_code == 200
+
+
+def test_restore_snapshot_without_raw_file(fresh):
+    """บนเซิร์ฟเวอร์ที่ไม่มีไฟล์ M5: คืนค่าเดโมจากตาราง demo_* ได้ครบเหมือนเดิม"""
+    from app.seed import SNAPSHOT_TABLES, restore_snapshot
+    with session() as conn:
+        before = conn.execute("SELECT COUNT(*) AS n, SUM(qty) AS s FROM sales").fetchone()
+        for t in SNAPSHOT_TABLES:
+            conn.execute(f"DROP TABLE IF EXISTS demo_{t}")
+            conn.execute(f"CREATE TABLE demo_{t} AS SELECT * FROM {t}")
+        conn.execute("DELETE FROM sales WHERE date > (SELECT MIN(date) FROM sales)")
+        conn.execute("UPDATE products SET stock = 999")
+    info = restore_snapshot()
+    with session() as conn:
+        after = conn.execute("SELECT COUNT(*) AS n, SUM(qty) AS s FROM sales").fetchone()
+        assert conn.execute("SELECT MAX(stock) FROM products").fetchone()[0] < 999
+        for t in SNAPSHOT_TABLES:
+            conn.execute(f"DROP TABLE demo_{t}")
+    assert tuple(after) == tuple(before) and info["rows"] == before["n"]

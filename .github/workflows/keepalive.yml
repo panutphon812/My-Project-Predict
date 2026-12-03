@@ -1,0 +1,12 @@
+# ปลุกเว็บ StockSight บน Render (แผนฟรีหลับหลังไม่มีคนเข้า 15 นาที) และแตะฐานข้อมูล Supabase กันถูกพัก
+# GitHub อาจเลื่อนเวลารันได้ไม่กี่นาที และจะหยุดตารางเองถ้า repo ไม่มีความเคลื่อนไหว 60 วัน (กด Enable ใหม่ได้ในแท็บ Actions)
+name: keep-alive
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 120 --retry 2 https://stocksight-rr66.onrender.com/ping

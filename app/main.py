@@ -4,7 +4,10 @@
 """
 from __future__ import annotations
 
+import base64
 import json
+import os
+import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -39,6 +42,26 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="StockSight", lifespan=lifespan)
+
+# รหัสผ่านเข้าเว็บ (เปิดใช้เมื่อตั้ง env STOCKSIGHT_PASSWORD เช่นบน Render; บนเครื่องไม่ตั้ง = ไม่ต้องใส่รหัส)
+_WEB_PASSWORD = os.environ.get("STOCKSIGHT_PASSWORD", "")
+
+
+@app.middleware("http")
+async def require_password(request: Request, call_next):
+    if not _WEB_PASSWORD or request.url.path in ("/healthz", "/ping") or request.url.path.startswith("/static/"):
+        return await call_next(request)
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("basic "):
+        try:
+            _, _, pw = base64.b64decode(auth[6:]).decode("utf-8").partition(":")
+        except Exception:
+            pw = ""
+        if secrets.compare_digest(pw.encode(), _WEB_PASSWORD.encode()):
+            return await call_next(request)
+    return Response("ต้องใส่รหัสผ่านเพื่อเข้า StockSight", status_code=401, media_type="text/plain; charset=utf-8",
+                    headers={"WWW-Authenticate": 'Basic realm="StockSight", charset="UTF-8"'})
+
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 app.mount("/figures", StaticFiles(directory=PROJECT_ROOT / "outputs", check_dir=False), name="figures")
 templates = Jinja2Templates(directory=APP_DIR / "templates")
@@ -478,6 +501,14 @@ def upload_sample():
 @app.get("/healthz")
 def healthz():
     return {"ok": True, "time": datetime.now().isoformat(timespec="seconds")}
+
+
+@app.get("/ping")
+def ping():
+    """ให้ตัวปลุกเว็บเรียกเป็นระยะ: แตะฐานข้อมูลด้วย เพื่อไม่ให้ Supabase แผนฟรีถูกพักเพราะไม่มีการใช้งาน"""
+    with session() as conn:
+        n = conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+    return {"ok": True, "products": n}
 
 
 templates.env.filters["tojson_safe"] = lambda v: json.dumps(v, ensure_ascii=False)
