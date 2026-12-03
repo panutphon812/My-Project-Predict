@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}การตั้งค่า{% endblock %}
+{% block heading %}การตั้งค่าร้านและผู้จำหน่าย{% endblock %}
+{% block content %}
+<section class="grid grid-main">
+  <div class="card">
+    <div class="card-head"><h2>ข้อมูลร้าน</h2></div>
+    <form method="post" action="/settings/general" class="form-row">
+      <label class="field" style="flex:2">ชื่อร้าน<input name="store_name" value="{{ store }}"></label>
+      <label class="field" style="flex:1">ความจุพื้นที่เก็บ (หน่วยพื้นที่)<input type="number" name="capacity" min="1" step="any" value="{{ capacity|int }}"></label>
+      <button class="btn">บันทึก</button>
+    </form>
+    <p class="note">ความจุใช้หน่วยเดียวกับ "พื้นที่/หน่วย" ของสินค้า เช่น อาหาร 1, งานอดิเรก 2, ของใช้ในบ้าน 3 ระบบตรวจว่า สต็อก + ของระหว่างขนส่ง + ของที่จะสั่ง ไม่เกินความจุ ณ วันสั่ง</p>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>ข้อมูลตัวอย่าง</h2></div>
+    <p class="note" style="margin-top:0">คืนค่าทุกอย่างเป็นข้อมูลสาธิต: ยอดขายจริง M5 ร้าน CA_1 14 สินค้า และค่าจำลองผู้จำหน่าย 3 แห่งจากการทดลอง (ข้อมูลที่แก้หรืออัปโหลดไว้จะหายทั้งหมด)</p>
+    <form method="post" action="/settings/reset" onsubmit="return confirm('ล้างข้อมูลทั้งหมดและคืนค่าข้อมูลตัวอย่าง?')">
+      <button class="btn danger" data-busy="กำลังคืนค่า…">{{ icon('refresh') }}คืนค่าข้อมูลตัวอย่าง</button></form>
+  </div>
+</section>
+
+<form method="post" action="/settings/suppliers">
+<section class="card">
+  <div class="card-head"><h2>ผู้จำหน่าย 3 แห่ง</h2><span class="hint">ค่าขนส่งคิดต่อคำสั่งซื้อ (รวมทุกสินค้าที่สั่งผู้จำหน่ายเดียวกันในวันเดียวกัน)</span></div>
+  <div class="grid grid-3">
+    {% for s in suppliers %}
+    <div class="card" style="box-shadow:none;background:#FBFCFE">
+      <div class="card-head" style="margin-bottom:10px"><span class="badge primary plain">{{ s.supplier_id }}</span></div>
+      <div class="stat-list">
+        <label class="field">ชื่อ<input name="name_{{ s.supplier_id }}" value="{{ s.name }}"></label>
+        <div class="form-row">
+          <label class="field" style="flex:1">ระยะเวลาส่ง (วัน 1–7)<input type="number" min="1" max="7" step="1" name="lead_{{ s.supplier_id }}" value="{{ s.lead_days }}"></label>
+          <label class="field" style="flex:1">ค่าขนส่ง/ครั้ง (บาท)<input type="number" min="0" step="any" name="ship_{{ s.supplier_id }}" value="{{ s.shipping_cost }}"></label>
+        </div>
+        <label class="field">ระยะทาง (กม. ข้อมูลประกอบ)<input type="number" min="0" step="any" name="dist_{{ s.supplier_id }}" value="{{ s.distance_km }}"></label>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>ราคาและจำนวนขั้นต่ำต่อสินค้า</h2><span class="hint">เว้นว่างทั้งสองช่อง = ผู้จำหน่ายรายนั้นไม่ขายสินค้านี้ · ราคาเป็นบาท/หน่วย</span></div>
+  <div class="table-wrap"><table class="compact">
+    <thead>
+      <tr><th rowspan="2">สินค้า</th>{% for s in suppliers %}<th colspan="2" style="text-align:center">{{ s.supplier_id }} · {{ s.name }}</th>{% endfor %}</tr>
+      <tr>{% for s in suppliers %}<th class="num">ราคา</th><th class="num">ขั้นต่ำ</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+    {% for p in products %}
+    <tr>
+      <td><div class="item-cell"><b>{{ p.label }}</b><span>{{ p.category_th }}</span></div></td>
+      {% for s in suppliers %}{% set o = offers.get((s.supplier_id, p.item_id)) %}
+      <td class="num"><input class="cell" type="number" min="0" step="any" name="price_{{ s.supplier_id }}_{{ p.item_id }}" value="{{ o.price if o else '' }}" placeholder="-"></td>
+      <td class="num"><input class="cell" style="width:64px" type="number" min="1" step="1" name="moq_{{ s.supplier_id }}_{{ p.item_id }}" value="{{ o.min_qty if o else '' }}" placeholder="-"></td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="actions sticky-actions"><button class="btn">{{ icon('check') }}บันทึกผู้จำหน่ายและราคา</button>
+    <span class="note">ค่าเริ่มต้นเป็นข้อมูลจำลองจากการทดลอง (S1 ใกล้/แพง/ขั้นต่ำ 1, S2 กลาง/ขั้นต่ำ 5, S3 ไกล/ถูก/ขั้นต่ำ 12)</span></div>
+</section>
+</form>
+{% endblock %}

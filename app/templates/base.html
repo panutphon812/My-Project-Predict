@@ -1,0 +1,61 @@
+{% from "_icons.html" import icon %}
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · StockSight</title>
+  <link rel="stylesheet" href="/static/vendor/fonts.css">
+  <link rel="stylesheet" href="/static/css/app.css?v=4">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%232563EB'/><path d='M5 16l4-4 3 3 6-7' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <script src="/static/vendor/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 3 3 7-8"/><path d="M15 7h4v4"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">Stock<span>Sight</span></div>
+        <div class="brand-tag">Predict • Plan • Grow</div>
+      </div>
+    </div>
+    <nav class="nav">
+      {% set menu = [("dashboard", "/", "home", "หน้าหลัก"), ("forecast", "/forecast", "chart", "พยากรณ์ยอดขาย"),
+                     ("inventory", "/inventory", "box", "จัดการสินค้า"), ("planning", "/planning", "cart", "วางแผนจัดซื้อ"),
+                     ("reports", "/reports", "report", "รายงาน"), ("settings", "/settings", "settings", "การตั้งค่า")] %}
+      {% for key, href, ic, label in menu %}
+      <a href="{{ href }}" class="{{ 'active' if active == key else '' }}">{{ icon(ic) }}<span>{{ label }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="sidebar-foot">
+      โมเดล: <b>LightGBM</b><br>
+      พยากรณ์ล่วงหน้า <b>14 วัน</b><br>
+      {% if forecast_at %}คำนวณล่าสุด {{ forecast_at }}{% endif %}
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1>{% block heading %}{% endblock %}</h1>
+        <div class="sub">ข้อมูลยอดขายล่าสุด: {{ today|thai_date(true) if today is not none else "ยังไม่มีข้อมูล" }}</div>
+      </div>
+      <div class="spacer"></div>
+      <div class="store-chip">{{ icon('store') }}<span>{{ store_name }}</span></div>
+      <a class="btn" href="/upload">{{ icon('upload') }}อัปโหลดข้อมูล</a>
+    </header>
+    <div class="content">
+      {% if msg %}
+      <div class="alert {{ 'error' if msg_kind == 'error' else 'ok' }}">{{ icon('alert' if msg_kind == 'error' else 'check') }}<div>{{ msg }}</div></div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script src="/static/js/app.js?v=4"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

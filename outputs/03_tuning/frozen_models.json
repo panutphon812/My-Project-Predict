@@ -1,0 +1,84 @@
+{
+  "selection_metric": "validation MASE (tie: MAE) ใช้เลือกค่าการฝึกภายในแต่ละโมเดล",
+  "models": {
+    "lightgbm": {
+      "spec": {
+        "kind": "lightgbm",
+        "params": {
+          "objective": "tweedie",
+          "tweedie_variance_power": 1.3,
+          "learning_rate": 0.02,
+          "n_estimators": 800,
+          "num_leaves": 63,
+          "min_data_in_leaf": 50,
+          "feature_fraction": 0.8,
+          "bagging_fraction": 0.8,
+          "bagging_freq": 1
+        },
+        "feature_groups": [
+          "horizon",
+          "lags",
+          "same_weekday",
+          "rolling",
+          "intermittency",
+          "calendar"
+        ],
+        "train_window_days": null,
+        "seed": 812
+      },
+      "validation": {
+        "MAE": 1.0174170506271831,
+        "RMSE": 1.6017188452423041,
+        "MASE": 0.9476157855529644,
+        "bias": -0.10863012485336371
+      }
+    },
+    "ridge": {
+      "spec": {
+        "kind": "ridge",
+        "params": {
+          "alpha": 0.1,
+          "target": "log1p"
+        },
+        "feature_groups": [
+          "horizon",
+          "lags",
+          "same_weekday",
+          "rolling",
+          "intermittency",
+          "calendar"
+        ],
+        "train_window_days": 730,
+        "seed": 812
+      },
+      "validation": {
+        "MAE": 1.009283801234181,
+        "RMSE": 1.6601101602545925,
+        "MASE": 0.9328984659229165,
+        "bias": -0.36274900671983407
+      }
+    }
+  },
+  "best_by_mase": "ridge",
+  "deployed_model": "lightgbm",
+  "deployment_reason": "Ridge (log1p) มี MASE ต่ำกว่า LightGBM เล็กน้อย (0.933 vs 0.948) แต่พยากรณ์ต่ำกว่ายอดจริงเฉลี่ย ประมาณ 30% (bias -0.36 หน่วย/วัน) ซึ่งเสี่ยงทำให้สินค้าขาดเมื่อใช้วางแผนจัดซื้อ LightGBM มี bias -0.11 และ RMSE ต่ำกว่า จึงเลือก LightGBM เป็นโมเดลหลักของเว็บแอป ทั้งสองโมเดลยังถูกประเมินบนชุดทดสอบและในการจำลองจัดซื้อตามขอบเขตเดิม",
+  "baselines_validation": {
+    "moving_avg_28": {
+      "MAE": 1.0394460641399417,
+      "RMSE": 1.6043365521594128,
+      "MASE": 0.974260714401793
+    },
+    "seasonal_naive": {
+      "MAE": 1.2836734693877552,
+      "RMSE": 2.244630781874555,
+      "MASE": 1.163353444458716
+    },
+    "weekday_avg_4": {
+      "MAE": 1.094795918367347,
+      "RMSE": 1.769966274324146,
+      "MASE": 1.007650515926277
+    }
+  },
+  "n_trials": 54,
+  "note": "ตรึงแล้ว ห้ามแก้หลังเปิดชุดทดสอบ"
+}

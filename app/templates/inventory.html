@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}จัดการสินค้า{% endblock %}
+{% block heading %}จัดการสินค้าและสต็อก{% endblock %}
+{% block content %}
+{% set pct = 100 * space_used / capacity if capacity else 0 %}
+<section class="grid grid-4">
+  <div class="card kpi"><div class="kpi-icon tone-primary">{{ icon('box') }}</div><div>
+    <div class="kpi-label">สินค้าทั้งหมด</div><div class="kpi-value">{{ status|length }}<small>รายการ</small></div>
+    <div class="kpi-delta">สต็อกรวม {{ status|sum(attribute='stock')|num }} หน่วย</div></div></div>
+  <div class="card kpi"><div class="kpi-icon tone-secondary">{{ icon('truck') }}</div><div>
+    <div class="kpi-label">ระหว่างขนส่ง</div><div class="kpi-value">{{ inbound|sum(attribute='qty')|num }}<small>หน่วย</small></div>
+    <div class="kpi-delta">{{ inbound|length }} คำสั่งซื้อ</div></div></div>
+  <div class="card kpi"><div class="kpi-icon tone-warning">{{ icon('alert') }}</div><div>
+    <div class="kpi-label">ใกล้หมด / วิกฤต</div>
+    <div class="kpi-value">{{ status|selectattr('status','equalto','low')|list|length }} / {{ status|selectattr('status','equalto','critical')|list|length }}</div>
+    <div class="kpi-delta">ตามพยากรณ์ 14 วัน</div></div></div>
+  <div class="card"><div class="kpi-label">พื้นที่ที่ใช้ (สต็อก + ระหว่างขนส่ง)</div>
+    <div class="kpi-value">{{ pct|num(1) }}%</div>
+    <div class="meter {{ 'danger' if pct > 100 else ('warn' if pct > 85 else '') }}" style="margin:8px 0 6px"><div style="width:{{ [pct,100]|min }}%"></div></div>
+    <div class="note">{{ space_used|num(1) }} จาก {{ capacity|num }} หน่วยพื้นที่ · <a href="/settings">แก้ความจุ</a></div></div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>สินค้าและเงื่อนไขสต็อก</h2>
+    <span class="hint">แก้ไขได้ทุกช่อง แล้วกดบันทึกด้านล่าง · ต้นทุนเป็นบาท</span>
+  </div>
+  <form method="post" action="/inventory/products">
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th>รหัส / หมวด</th><th>ชื่อสินค้า (ใส่เองได้)</th><th class="num">สต็อกตอนนี้</th><th class="num">ระหว่างขนส่ง</th>
+      <th class="num">พื้นที่/หน่วย</th><th class="num">ค่าเก็บ/หน่วย/วัน</th><th class="num">ค่าเสียโอกาส/หน่วย</th>
+      <th class="num">พยากรณ์ 7 วัน</th><th class="num">พอขาย</th><th>สถานะ</th>
+    </tr></thead>
+    <tbody>
+    {% for s in status %}
+    <tr>
+      <td><div class="item-cell"><b>{{ s.item_id }}</b><span>{{ s.category_th }}{% if not s.has_offer %} · <span class="down">ไม่มีผู้จำหน่าย</span>{% endif %}</span></div></td>
+      <td><input class="cell cell-wide" name="name_{{ s.item_id }}" value="{{ s.name }}" placeholder="เช่น น้ำดื่ม 600ml"></td>
+      <td class="num"><input class="cell" type="number" min="0" step="1" name="stock_{{ s.item_id }}" value="{{ s.stock }}"></td>
+      <td class="num">{{ s.inbound_qty }}</td>
+      <td class="num"><input class="cell" type="number" min="0.01" step="any" name="space_{{ s.item_id }}" value="{{ s.space }}"></td>
+      <td class="num"><input class="cell" type="number" min="0" step="any" name="holding_cost_{{ s.item_id }}" value="{{ s.holding_cost }}"></td>
+      <td class="num"><input class="cell" type="number" min="0" step="any" name="shortage_cost_{{ s.item_id }}" value="{{ s.shortage_cost }}"></td>
+      <td class="num">{{ s.forecast_7|num(1) }}</td>
+      <td class="num">{{ (s.cover_days ~ ' วัน') if s.cover_days is not none else '-' }}{% if s.cover_days == 14 %}+{% endif %}</td>
+      <td><span class="badge {{ s.status_color }}">{{ s.status_label }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="actions" style="margin-top:16px">
+    <button class="btn">{{ icon('check') }}บันทึกข้อมูลสินค้า</button>
+    <span class="note">สถานะ: <b>วิกฤต</b> = ของจะหมดก่อนสั่งใหม่ทันแม้สั่งวันนี้ · <b>ใกล้หมด</b> = พอขายไม่ถึง 7 วัน · ระบบไม่หักสต็อกจากยอดขายอัตโนมัติ ให้แก้ตัวเลขสต็อกตามที่นับจริง</span>
+  </div>
+  </form>
+</section>
+
+<section class="grid grid-main">
+  <div class="card">
+    <div class="card-head"><h2>สินค้าระหว่างขนส่ง</h2><span class="hint">คำสั่งซื้อที่สั่งแล้วแต่ยังไม่ถึงร้าน ระบบนับรวมตอนวางแผน</span></div>
+    {% if inbound %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>สินค้า</th><th>ผู้จำหน่าย</th><th class="num">จำนวน</th><th>วันสั่ง</th><th>วันรับของ</th><th></th></tr></thead>
+      <tbody>
+      {% for o in inbound %}
+      <tr>
+        <td>{{ o.item_id }}</td><td>{{ o.supplier_name }}</td><td class="num">{{ o.qty }}</td>
+        <td>{{ o.order_date|thai_date }}</td>
+        <td>{{ o.arrival_date|thai_date }}{% if today is not none and o.arrival_date <= today.strftime('%Y-%m-%d') %} <span class="badge warning">ถึงกำหนดแล้ว</span>{% endif %}</td>
+        <td class="actions" style="justify-content:flex-end">
+          <form method="post" action="/inventory/inbound/{{ o.id }}/receive"><button class="btn small ghost">รับเข้าแล้ว</button></form>
+          <form method="post" action="/inventory/inbound/{{ o.id }}/delete" onsubmit="return confirm('ลบคำสั่งซื้อนี้?')"><button class="btn small danger">ลบ</button></form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">{{ icon('truck') }}<div>ไม่มีสินค้าระหว่างขนส่ง</div></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>เพิ่มคำสั่งซื้อที่สั่งไปแล้ว</h2></div>
+    <form method="post" action="/inventory/inbound" class="stat-list">
+      <label class="field">สินค้า
+        <select name="item_id" required>{% for s in status %}<option value="{{ s.item_id }}">{{ s.label }}</option>{% endfor %}</select></label>
+      <label class="field">ผู้จำหน่าย
+        <select name="supplier_id" required>{% for s in suppliers %}<option value="{{ s.supplier_id }}">{{ s.supplier_id }} · {{ s.name }} (ส่ง {{ s.lead_days }} วัน)</option>{% endfor %}</select></label>
+      <div class="form-row">
+        <label class="field" style="flex:1">จำนวน (หน่วย)<input type="number" name="qty" min="1" step="1" required></label>
+        <label class="field" style="flex:1">วันสั่ง<input type="date" name="order_date" value="{{ today.strftime('%Y-%m-%d') if today is not none }}"></label>
+      </div>
+      <label class="field">วันรับของ<input type="date" name="arrival_date" required></label>
+      <button class="btn">{{ icon('truck') }}เพิ่มรายการ</button>
+      <p class="note" style="margin:0">ผู้จำหน่ายต้องขายสินค้านั้น (ตั้งได้ในหน้าการตั้งค่า) และวันรับของต้องหลังวันข้อมูลล่าสุด</p>
+    </form>
+  </div>
+</section>
+{% endblock %}

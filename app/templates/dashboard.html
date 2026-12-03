@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}หน้าหลัก{% endblock %}
+{% block heading %}ภาพรวมร้าน{% endblock %}
+{% block content %}
+{% set fresh = meta and not meta.stale %}
+<section class="grid grid-4">
+  <div class="card kpi">
+    <div class="kpi-icon tone-primary">{{ icon('chart') }}</div>
+    <div>
+      <div class="kpi-label">ยอดขายวันล่าสุด (ทุกสินค้า)</div>
+      <div class="kpi-value">{{ kpi.last_day|num }}<small>หน่วย</small></div>
+      {% if kpi.last_day_prev %}{% set d = (kpi.last_day / kpi.last_day_prev - 1) * 100 %}
+      <div class="kpi-delta"><span class="{{ 'up' if d >= 0 else 'down' }}">{{ '▲' if d >= 0 else '▼' }} {{ d|abs|num(1) }}%</span> เทียบวันเดียวกันสัปดาห์ก่อน</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card kpi">
+    <div class="kpi-icon tone-secondary">{{ icon('trend') }}</div>
+    <div>
+      <div class="kpi-label">พยากรณ์ 14 วันข้างหน้า</div>
+      <div class="kpi-value">{{ kpi.next14|num }}<small>หน่วย</small></div>
+      {% if kpi.next14 is not none and kpi.last14 %}{% set d = (kpi.next14 / kpi.last14 - 1) * 100 %}
+      <div class="kpi-delta"><span class="{{ 'up' if d >= 0 else 'down' }}">{{ '▲' if d >= 0 else '▼' }} {{ d|abs|num(1) }}%</span> เทียบ 14 วันที่ผ่านมา ({{ kpi.last14|num }})</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card kpi">
+    <div class="kpi-icon tone-warning">{{ icon('alert') }}</div>
+    <div>
+      <div class="kpi-label">สินค้าที่ต้องดูแล</div>
+      <div class="kpi-value">{{ kpi.critical + kpi.low }}<small>จาก {{ status|length }} รายการ</small></div>
+      <div class="kpi-delta"><span class="badge danger">วิกฤต {{ kpi.critical }}</span> <span class="badge warning">ใกล้หมด {{ kpi.low }}</span></div>
+    </div>
+  </div>
+  <div class="card kpi">
+    <div class="kpi-icon tone-success">{{ icon('coins') }}</div>
+    <div>
+      <div class="kpi-label">ต้นทุนรวมตามแผน 14 วัน</div>
+      {% if fresh %}
+      <div class="kpi-value">{{ meta.cost.total|num }}<small>บาท</small></div>
+      <div class="kpi-delta">ซื้อ {{ meta.cost.purchase|num }} · ขนส่ง {{ meta.cost.shipping|num }} บาท</div>
+      {% else %}
+      <div class="kpi-value muted" style="font-size:20px">ยังไม่ได้วางแผน</div>
+      <div class="kpi-delta"><a href="/planning">ไปที่หน้าวางแผนจัดซื้อ →</a></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="grid grid-main">
+  <div class="card">
+    <div class="card-head">
+      <h2>ยอดขายจริงและพยากรณ์</h2>
+      <span class="hint">หน่วย: ชิ้น/วัน</span>
+      <div class="spacer"></div>
+      <form method="get" action="/">
+        <select name="item" data-autosubmit>
+          <option value="">ทุกสินค้า (รวม)</option>
+          {% for i in items %}<option value="{{ i }}" {{ 'selected' if i == item }}>{{ i }}</option>{% endfor %}
+        </select>
+      </form>
+    </div>
+    <div class="legend" style="margin-bottom:10px">
+      <span><i style="background:#2563EB"></i>ยอดขายจริง</span>
+      <span style="color:#7C3AED"><i class="dash"></i><span style="color:#475569">พยากรณ์ย้อนหลัง 14 วัน (ตรวจความแม่น)</span></span>
+      <span><i style="background:#7C3AED"></i>พยากรณ์ 14 วันข้างหน้า</span>
+    </div>
+    <div class="chart-box"><canvas id="salesChart"></canvas></div>
+    {% if bt %}
+    <p class="note" style="margin:12px 0 0">14 วันล่าสุด: ขายจริง {{ bt.actual_sum|num }} หน่วย · พยากรณ์ย้อนหลังได้ {{ bt.forecast_sum|num }} หน่วย · คลาดเฉลี่ย (MAE) {{ bt.mae|num(2) }} หน่วย/สินค้า/วัน</p>
+    {% endif %}
+  </div>
+
+  <div class="card reco">
+    <div class="reco-title"><div class="kpi-icon tone-secondary">{{ icon('spark') }}</div>คำแนะนำการสั่งซื้อ</div>
+    {% if not meta %}
+      <p class="reco-big" style="font-size:20px">ยังไม่ได้คำนวณแผน</p>
+      <ul class="checklist">
+        <li>พยากรณ์ 14 วันพร้อมแล้ว</li>
+        <li>กดคำนวณเพื่อให้ระบบเลือกผู้จำหน่าย วันสั่ง และจำนวนที่ต้นทุนรวมต่ำที่สุด</li>
+      </ul>
+      <a class="btn" href="/planning">{{ icon('cart') }}ไปคำนวณแผน</a>
+    {% elif meta.stale %}
+      <p class="reco-big" style="font-size:20px">แผนเดิมเก่ากว่าข้อมูลล่าสุด</p>
+      <p class="note">แผนคำนวณจากข้อมูลถึง {{ meta.origin|thai_date }} กรุณาคำนวณใหม่</p>
+      <a class="btn" href="/planning">{{ icon('refresh') }}คำนวณใหม่</a>
+    {% elif today_lines %}
+      {% set q = today_lines|sum(attribute='qty') %}
+      <div class="reco-big">สั่งซื้อวันนี้ {{ q|num }} <small>หน่วย ({{ today_lines|length }} รายการ)</small></div>
+      <div class="note">จาก {{ today_lines|map(attribute='supplier_name')|unique|join(', ') }}</div>
+      <ul class="checklist">
+        {% for ln in today_lines[:4] %}<li>{{ ln.item_id }} × {{ ln.qty }} — ถึง {{ ln.arrival_date|thai_date }}</li>{% endfor %}
+        {% if today_lines|length > 4 %}<li>และอีก {{ today_lines|length - 4 }} รายการ</li>{% endif %}
+      </ul>
+      <a class="btn" href="/planning">ดูรายละเอียดและยืนยัน</a>
+    {% else %}
+      <div class="reco-big" style="font-size:22px">วันนี้ยังไม่ต้องสั่ง</div>
+      {% if next_order %}
+      <div class="note">สั่งครั้งถัดไป {{ next_order|thai_date(true) }} รวม {{ next_lines|sum(attribute='qty') }} หน่วย</div>
+      {% endif %}
+      <ul class="checklist">
+        <li>สต็อกและของระหว่างขนส่งพอขายตามพยากรณ์ช่วงนี้</li>
+        <li>รวมคำสั่งไว้วันเดียวกันเพื่อประหยัดค่าขนส่ง</li>
+      </ul>
+      <a class="btn ghost" href="/planning">ดูแผนทั้ง 14 วัน</a>
+    {% endif %}
+    {% if fresh %}
+    <div class="divider" style="margin:18px 0 12px"></div>
+    <div class="stat-list">
+      <div class="stat-row"><span>คาดว่าขายไม่ได้เพราะของขาด</span><b>{{ meta.short_units|num(1) }} / {{ meta.demand_units|num }} หน่วย</b></div>
+      <div class="stat-row"><span>พื้นที่สูงสุดที่ใช้</span><b>{{ meta.space_pct|max|num(1) }}%</b></div>
+      <div class="stat-row"><span>จำนวนเที่ยวขนส่งใน 14 วัน</span><b>{{ meta.trips }}</b></div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="grid grid-main">
+  <div class="card">
+    <div class="card-head">
+      <h2>สินค้าที่ต้องดูแล</h2>
+      <span class="hint">นับจากสต็อก + ของระหว่างขนส่ง เทียบกับพยากรณ์ (ยังไม่รวมคำสั่งใหม่)</span>
+      <div class="spacer"></div><a href="/inventory">ดูทั้งหมด →</a>
+    </div>
+    {% if attention %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>สินค้า</th><th class="num">สต็อก</th><th class="num">ระหว่างขนส่ง</th><th class="num">พยากรณ์ 7 วัน</th><th class="num">พอขาย</th><th>สถานะ</th></tr></thead>
+      <tbody>
+      {% for s in attention[:6] %}
+      <tr>
+        <td><div class="item-cell"><b>{{ s.label }}</b><span>{{ s.category_th }}{% if s.name %} · {{ s.item_id }}{% endif %}</span></div></td>
+        <td class="num">{{ s.stock }}</td><td class="num">{{ s.inbound_qty }}</td>
+        <td class="num">{{ s.forecast_7|num(1) }}</td>
+        <td class="num">{{ s.cover_days }} วัน</td>
+        <td><span class="badge {{ s.status_color }}">{{ s.status_label }}</span></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">{{ icon('check') }}<div>ทุกสินค้ามีสต็อกพอขายอย่างน้อย 7 วัน</div></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>ความแม่นยำของโมเดล</h2><span class="badge primary plain">LightGBM</span></div>
+    {% if research.lgbm %}
+    <div class="stat-list">
+      <div class="stat-row"><span>คลาดเฉลี่ย (MAE)</span><b>{{ research.lgbm.MAE|num(2) }} หน่วย/วัน</b></div>
+      <div class="stat-row"><span>MASE (ต่ำกว่า 1 = ดีกว่าวิธีพื้นฐาน)</span><b>{{ research.lgbm.MASE|num(3) }}</b></div>
+      {% if research.lgbm.vs_naive_pct is defined %}
+      <div class="stat-row"><span>ความคลาดเคลื่อนเทียบ seasonal naive</span><b class="up">{{ research.lgbm.vs_naive_pct|num(1) }}%</b></div>
+      {% endif %}
+      {% if bt %}<div class="stat-row"><span>MAE ย้อนหลัง 14 วันล่าสุด</span><b>{{ bt.mae|num(2) }}</b></div>{% endif %}
+    </div>
+    <p class="note" style="margin-top:14px">วัดบนชุดทดสอบ 1 ม.ค.–22 พ.ค. 2016 (19 จุดเริ่ม × 14 วัน × 14 สินค้า) ที่โมเดลไม่เคยเห็นตอนฝึก ยอดขายรายวันของร้านค้าปลีกผันผวนสูง จึงควรใช้พยากรณ์คู่กับค่าเผื่อ</p>
+    <a href="/reports">ดูรายงานเต็ม →</a>
+    {% else %}
+    <div class="empty">ยังไม่มีผลการทดสอบใน outputs/06_test</div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>salesChart("salesChart", {{ chart|tojson }});</script>
+{% endblock %}

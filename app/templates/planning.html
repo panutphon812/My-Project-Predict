@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}วางแผนจัดซื้อ{% endblock %}
+{% block heading %}วางแผนจัดซื้อ 14 วัน{% endblock %}
+{% block content %}
+{% set fresh = meta and not meta.stale %}
+<section class="card">
+  <div class="card-head">
+    <h2>คำนวณแผน</h2>
+    <span class="hint">ระบบเลือกผู้จำหน่าย วันสั่ง และจำนวน ให้ต้นทุนรวม (ซื้อ + ขนส่ง + เก็บ + เสียโอกาส) ต่ำที่สุด ภายใต้ขั้นต่ำและความจุ</span>
+  </div>
+  <form method="post" action="/planning/run" class="form-row">
+    <label class="field">ค่าเผื่อ k (0 = ใช้พยากรณ์ตรง ๆ)
+      <input type="number" name="safety_k" min="0" max="3" step="0.5" value="{{ safety_k }}" style="width:140px"></label>
+    <div class="note" style="max-width:420px;padding-bottom:8px">จำนวนที่ใช้วางแผน = พยากรณ์ + k×√พยากรณ์ · k ที่ดีที่สุดจากการทดลองช่วงตรวจสอบ: ปกติ 0, พื้นที่จำกัด 0, ค่าขนส่งสูง 0.5</div>
+    <div class="spacer" style="flex:1"></div>
+    <button class="btn" data-busy="กำลังคำนวณ… (ไม่เกิน ~10 วินาที)">{{ icon('play') }}คำนวณแผนจัดซื้อ</button>
+  </form>
+  {% if pi.errors %}
+  <div class="alert error" style="margin-top:16px">{{ icon('alert') }}<div><b>เงื่อนไขขัดกันหรือข้อมูลไม่ครบ แก้ก่อนคำนวณ</b><ul>{% for e in pi.errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>
+  {% endif %}
+  {% set warns = (meta.warnings if fresh else pi.warnings) %}
+  {% if warns %}
+  <div class="alert warn" style="margin-top:16px">{{ icon('info') }}<div><b>คำเตือน</b><ul>{% for w in warns %}<li>{{ w }}</li>{% endfor %}</ul></div></div>
+  {% endif %}
+</section>
+
+{% if meta and meta.stale %}
+<div class="alert warn">{{ icon('alert') }}<div>แผนด้านล่างคำนวณจากข้อมูลถึง {{ meta.origin|thai_date }} ซึ่งไม่ใช่วันล่าสุด กรุณาคำนวณใหม่</div></div>
+{% endif %}
+
+{% if meta %}
+<section class="grid grid-4">
+  <div class="card kpi"><div class="kpi-icon tone-primary">{{ icon('coins') }}</div><div>
+    <div class="kpi-label">ต้นทุนรวมที่คาดไว้</div><div class="kpi-value">{{ meta.cost.total|num }}<small>บาท</small></div>
+    <div class="kpi-delta">ช่วง {{ meta.origin|thai_date }} + 14 วัน</div></div></div>
+  <div class="card kpi"><div class="kpi-icon tone-secondary">{{ icon('cart') }}</div><div>
+    <div class="kpi-label">ค่าสินค้า / ค่าขนส่ง</div><div class="kpi-value" style="font-size:22px">{{ meta.cost.purchase|num }} / {{ meta.cost.shipping|num }}</div>
+    <div class="kpi-delta">{{ lines|length }} รายการ · {{ meta.trips }} เที่ยวขนส่ง</div></div></div>
+  <div class="card kpi"><div class="kpi-icon tone-warning">{{ icon('box') }}</div><div>
+    <div class="kpi-label">ค่าเก็บ / ค่าเสียโอกาส</div><div class="kpi-value" style="font-size:22px">{{ meta.cost.holding|num }} / {{ meta.cost.shortage|num }}</div>
+    <div class="kpi-delta">คาดขาด {{ meta.short_units|num(1) }} จาก {{ meta.demand_units|num }} หน่วย</div></div></div>
+  <div class="card"><div class="kpi-label">พื้นที่สูงสุด ณ วันสั่ง</div>
+    {% set mx = meta.space_pct|max %}
+    <div class="kpi-value">{{ mx|num(1) }}%</div>
+    <div class="meter {{ 'danger' if mx > 100 else ('warn' if mx > 85 else '') }}" style="margin:8px 0 6px"><div style="width:{{ [mx,100]|min }}%"></div></div>
+    <div class="note">ความจุ {{ capacity|num }} · คำนวณ {{ meta.seconds }} วินาที</div></div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>แผนการสั่งซื้อ</h2>
+    <span class="hint">ระบบวางแผนใหม่ทุกวัน (rolling) จึงควรยืนยันเฉพาะรายการ "สั่งวันนี้" ส่วนวันถัดไปเป็นแผนล่วงหน้า</span>
+    <div class="spacer"></div>
+    <a class="btn ghost" href="/planning/export.csv">{{ icon('download') }}ส่งออก CSV</a>
+    {% if fresh %}
+    <form method="post" action="/planning/confirm" onsubmit="return confirm('บันทึกรายการ \'สั่งวันนี้\' เป็นสินค้าระหว่างขนส่ง?')">
+      <button class="btn" {{ 'disabled' if not lines|selectattr('t','equalto',0)|list }}>{{ icon('check') }}ยืนยันสั่งวันนี้</button></form>
+    {% endif %}
+  </div>
+  {% if lines %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>วันสั่ง</th><th>สินค้า</th><th>ผู้จำหน่าย</th><th>วันรับของ</th><th class="num">จำนวน</th><th class="num">ราคา/หน่วย</th><th class="num">ค่าสินค้า (บาท)</th></tr></thead>
+    <tbody>
+    {% for ln in lines %}
+    <tr>
+      <td>{% if ln.t == 0 %}<span class="badge primary">สั่งวันนี้</span>{% else %}{{ ln.order_date|thai_date(true) }}{% endif %}</td>
+      <td><div class="item-cell"><b>{{ ln.label }}</b>{% if ln.label != ln.item_id %}<span>{{ ln.item_id }}</span>{% endif %}</div></td>
+      <td>{{ ln.supplier_id }} · {{ ln.supplier_name }}</td>
+      <td>{{ ln.arrival_date|thai_date }}</td>
+      <td class="num">{{ ln.qty }}</td><td class="num">{{ ln.unit_price|num(2) }}</td><td class="num">{{ ln.line_cost|num(2) }}</td>
+    </tr>
+    {% endfor %}
+    <tr class="row-total"><td colspan="4">รวม</td><td class="num">{{ lines|sum(attribute='qty') }}</td><td></td><td class="num">{{ lines|sum(attribute='line_cost')|num(2) }}</td></tr>
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">{{ icon('check') }}<div>ไม่ต้องสั่งซื้อใน 14 วันนี้ (สต็อกและของระหว่างขนส่งพอตามพยากรณ์)</div></div>
+  {% endif %}
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <div class="card-head"><h2>รอบขนส่ง</h2><span class="hint">ค่าขนส่งคิดครั้งเดียวต่อผู้จำหน่ายต่อวัน</span></div>
+    <div class="table-wrap"><table class="compact">
+      <thead><tr><th>วันสั่ง</th><th>ผู้จำหน่าย</th><th>รับของ</th><th class="num">รายการ</th><th class="num">หน่วย</th><th class="num">ค่าสินค้า</th><th class="num">ค่าขนส่ง</th></tr></thead>
+      <tbody>{% for tr in trips %}
+      <tr><td>{{ tr.order_date|short_date }}</td><td>{{ tr.supplier_name }}</td><td>{{ tr.arrival_date|short_date }}</td>
+        <td class="num">{{ tr.n }}</td><td class="num">{{ tr.qty }}</td><td class="num">{{ tr.cost|num }}</td><td class="num">{{ tr.shipping|num }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>สต็อกและพื้นที่ที่คาดไว้</h2><span class="hint">ถ้าขายตามพยากรณ์และสั่งตามแผน</span></div>
+    <div class="chart-box short"><canvas id="projChart"></canvas></div>
+  </div>
+</section>
+{% else %}
+<section class="card"><div class="empty">{{ icon('cart') }}<div>ยังไม่มีแผน กด "คำนวณแผนจัดซื้อ" เพื่อเริ่ม</div></div></section>
+{% endif %}
+<section class="card" id="sim">
+  <div class="card-head">
+    <h2>จำลองเปรียบเทียบย้อนหลัง</h2>
+    <span class="hint">เล่นซ้ำยอดขายจริงช่วงล่าสุดด้วยการตั้งค่าปัจจุบัน: วิธีของระบบ (พยากรณ์ + MILP วางแผนใหม่ทุกวัน) เทียบการสั่งทุก 7 วัน</span>
+  </div>
+  {% set running = sim_job.state == 'running' %}
+  <form method="post" action="/planning/simulate" class="form-row">
+    <label class="field">ช่วงที่จำลอง
+      <select name="days" {{ 'disabled' if running }}>{% for d in sim_days %}<option value="{{ d }}" {{ 'selected' if d == 28 }}>{{ d }} วันล่าสุด</option>{% endfor %}</select></label>
+    <div class="note" style="max-width:520px;padding-bottom:8px">สต็อกเริ่มต้น = ยอดเฉลี่ย 365 วันก่อนเริ่ม × 7 วัน (กติกาเดียวกับการทดลอง) · ค่าเผื่อ k = {{ safety_k }} ตามแผนล่าสุด · ใช้เวลาราว 1.7 วินาทีต่อวัน (28 วัน ≈ 1 นาที)</div>
+    <div class="spacer" style="flex:1"></div>
+    <button class="btn" {{ 'disabled' if running }}>{{ icon('play') }}เริ่มจำลอง</button>
+  </form>
+
+  {% if running %}
+  <div id="simProgress" style="margin-top:18px">
+    <div class="stat-row" style="margin-bottom:8px"><span id="simLabel">กำลังจำลอง: {{ sim_job.current }}</span><b id="simPct">{{ (100 * sim_job.done / sim_job.total)|int }}%</b></div>
+    <div class="meter"><div id="simBar" style="width:{{ 100 * sim_job.done / sim_job.total }}%"></div></div>
+  </div>
+  {% elif sim_job.state == 'error' %}
+  <div class="alert error" style="margin-top:16px">{{ icon('alert') }}<div><ul>{% for e in sim_job.errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>
+  {% endif %}
+
+  {% if sim %}
+  {% set lg = sim.results|selectattr('policy','equalto','lightgbm')|first %}
+  {% set pr = sim.results|selectattr('policy','equalto','periodic')|first %}
+  <div class="divider" style="margin:20px 0"></div>
+  {% if sim.stale %}<div class="alert warn" style="margin-bottom:16px">{{ icon('alert') }}<div>หลังจำลองครั้งนี้ {{ sim.stale_reason }} ผลด้านล่างจึงไม่ตรงกับค่าปัจจุบัน กรุณากด "เริ่มจำลอง" ใหม่</div></div>{% endif %}
+  <p class="note" style="margin-top:0">ช่วง {{ sim.start|thai_date }} – {{ sim.end|thai_date }} ({{ sim.days }} วัน, {{ sim.n_items }} สินค้า, ความจุ {{ sim.capacity|num }}) · จำลองเมื่อ {{ sim.created }}</p>
+  <div class="grid grid-3" style="margin-bottom:20px">
+    <div class="card kpi" style="box-shadow:none">
+      <div class="kpi-icon {{ 'tone-success' if lg.net_vs_periodic_pct <= 0 else 'tone-danger' }}">{{ icon('coins') }}</div>
+      <div><div class="kpi-label">ต้นทุนสุทธิ เทียบสั่งทุก 7 วัน</div>
+        <div class="kpi-value {{ 'up' if lg.net_vs_periodic_pct <= 0 else 'down' }}">{{ '%+.1f'|format(lg.net_vs_periodic_pct) }}%</div>
+        <div class="kpi-delta">{{ lg.net_cost|num }} เทียบ {{ pr.net_cost|num }} บาท (หักมูลค่าของเหลือ)</div></div>
+    </div>
+    <div class="card kpi" style="box-shadow:none">
+      <div class="kpi-icon tone-warning">{{ icon('alert') }}</div>
+      <div><div class="kpi-label">สินค้าขาด (ขายไม่ได้)</div>
+        <div class="kpi-value">{{ lg.short_pct|num(1) }}%<small>เทียบ {{ pr.short_pct|num(1) }}%</small></div>
+        <div class="kpi-delta">{{ lg.short_units }} เทียบ {{ pr.short_units }} หน่วย จากความต้องการ {{ lg.demand_units }}</div></div>
+    </div>
+    <div class="card kpi" style="box-shadow:none">
+      <div class="kpi-icon tone-primary">{{ icon('truck') }}</div>
+      <div><div class="kpi-label">จำนวนครั้งขนส่ง</div>
+        <div class="kpi-value">{{ lg.order_count }}<small>เทียบ {{ pr.order_count }} ครั้ง</small></div>
+        <div class="kpi-delta">พื้นที่สูงสุด {{ lg.max_space_used_pct|num(1) }}% เทียบ {{ pr.max_space_used_pct|num(1) }}%</div></div>
+    </div>
+  </div>
+  <div class="grid grid-main">
+    <div class="table-wrap"><table class="compact">
+      <thead><tr><th>วิธี</th><th class="num">ค่าสินค้า</th><th class="num">ค่าขนส่ง</th><th class="num">ค่าเก็บ</th><th class="num">ค่าเสียโอกาส</th>
+        <th class="num">ต้นทุนรวม</th><th class="num">มูลค่าของเหลือ</th><th class="num">ต้นทุนสุทธิ</th><th class="num">เทียบ 7 วัน</th></tr></thead>
+      <tbody>{% for r in sim.results %}
+      <tr {% if r.policy == 'lightgbm' %}style="background:#F5F3FF"{% endif %}>
+        <td>{{ r.label }}</td><td class="num">{{ r.cost_purchase|num }}</td><td class="num">{{ r.cost_shipping|num }}</td>
+        <td class="num">{{ r.cost_holding|num }}</td><td class="num">{{ r.cost_shortage|num }}</td><td class="num">{{ r.total_cost|num }}</td>
+        <td class="num">{{ r.end_value|num }}</td><td class="num"><b>{{ r.net_cost|num }}</b></td>
+        <td class="num">{% if r.policy == 'periodic' %}-{% else %}{{ '%+.1f'|format(r.net_vs_periodic_pct) }}%{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <div class="chart-box short"><canvas id="simChart"></canvas></div>
+  </div>
+  <p class="note">ต้นทุนรวม = ซื้อ + ขนส่ง + เก็บ + เสียโอกาส ตลอดช่วง · มูลค่าของเหลือ = (สต็อกปลายช่วง + ของระหว่างขนส่ง) × ราคาซื้อต่ำสุด เพราะช่วงสั้นวิธีที่ซื้อเก็บไว้มากจะดูแพงทั้งที่ของยังขายต่อได้ จึงควรเทียบที่ต้นทุนสุทธิ
+    · ช่วงจำลองสั้นมีความผันผวนสูง ผลสรุปของงานวิจัยใช้ช่วงทดสอบ 143 วันในหน้า <a href="/reports">รายงาน</a> · "พยากรณ์สมบูรณ์" ใช้ยอดขายอนาคตจริง จึงใช้เป็นขอบอ้างอิงเท่านั้น</p>
+  {% elif not running %}
+  <div class="empty">{{ icon('layers') }}<div>ยังไม่ได้จำลอง กด "เริ่มจำลอง" เพื่อเทียบกับการสั่งทุก 7 วัน</div></div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+{% if meta %}
+<script>
+const daily = {{ meta.daily|tojson }};
+const space = {{ meta.space_pct|tojson }};
+const dates = {{ order_dates|tojson }};
+simpleChart("projChart", "bar", dates.map(SS.shortDate), [
+  { type: "line", label: "พื้นที่ที่ใช้ ณ ปลายวันสั่ง (%)", data: [...space, null], borderColor: SS.secondary, backgroundColor: SS.secondary,
+    yAxisID: "y1", tension: .3, pointRadius: 2 },
+  { label: "สต็อกปลายวัน (หน่วย)", data: [null, ...daily.map(d => d.stock_units)], backgroundColor: "#BFD3FB", borderRadius: 6 },
+  { label: "ขาด (หน่วย)", data: [null, ...daily.map(d => d.short_units)], backgroundColor: "#FCA5A5", borderRadius: 6 },
+], { scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } }, y: { beginAtZero: true, grid: { color: SS.grid } },
+     y1: { position: "right", beginAtZero: true, suggestedMax: 100, grid: { display: false }, ticks: { callback: v => v + "%" } } } });
+</script>
+{% endif %}
+{% if sim %}
+<script>
+const sim = {{ sim|tojson }};
+const simColors = { lightgbm: SS.secondary, periodic: SS.neutral, oracle: SS.success };
+simpleChart("simChart", "line", sim.dates.map(SS.shortDate), sim.results.map(r => ({
+  label: r.label.split(" (")[0], data: r.cum_cost, borderColor: simColors[r.policy], backgroundColor: simColors[r.policy],
+  borderDash: r.policy === "oracle" ? [5, 4] : [], tension: .2, pointRadius: 0, borderWidth: r.policy === "lightgbm" ? 3 : 1.8 })),
+  { plugins: { legend: { position: "bottom", labels: { boxWidth: 12, usePointStyle: true } },
+               title: { display: true, text: "ต้นทุนสะสม (บาท)" } },
+    scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 7 } },
+              y: { beginAtZero: true, grid: { color: SS.grid } } } });
+</script>
+{% endif %}
+{% if sim_job.state == 'running' %}
+<script>
+(function poll() {
+  fetch("/planning/simulate/status").then(r => r.json()).then(j => {
+    if (j.state !== "running") { location.assign("/planning?t=" + Date.now() + "#sim"); return; }
+    const pct = Math.floor(100 * j.done / j.total);
+    document.getElementById("simBar").style.width = pct + "%";
+    document.getElementById("simPct").textContent = pct + "%";
+    document.getElementById("simLabel").textContent = "กำลังจำลอง: " + j.current;
+    setTimeout(poll, 1500);
+  }).catch(() => setTimeout(poll, 3000));
+})();
+</script>
+{% endif %}
+{% endblock %}

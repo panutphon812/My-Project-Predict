@@ -1,0 +1,304 @@
+{
+  "name": "ค่าขนส่งสูง",
+  "capacity": 743,
+  "products": [
+    {
+      "item_id": "FOODS_1_067",
+      "space": 1.0,
+      "holding_cost": 0.25,
+      "shortage_cost": 75.0,
+      "initial_stock": 23
+    },
+    {
+      "item_id": "FOODS_1_075",
+      "space": 1.0,
+      "holding_cost": 0.215,
+      "shortage_cost": 64.5,
+      "initial_stock": 6
+    },
+    {
+      "item_id": "FOODS_2_082",
+      "space": 1.0,
+      "holding_cost": 0.23,
+      "shortage_cost": 69.0,
+      "initial_stock": 16
+    },
+    {
+      "item_id": "FOODS_2_335",
+      "space": 1.0,
+      "holding_cost": 0.17,
+      "shortage_cost": 51.0,
+      "initial_stock": 5
+    },
+    {
+      "item_id": "FOODS_3_201",
+      "space": 1.0,
+      "holding_cost": 0.2,
+      "shortage_cost": 60.0,
+      "initial_stock": 25
+    },
+    {
+      "item_id": "FOODS_3_520",
+      "space": 1.0,
+      "holding_cost": 0.23,
+      "shortage_cost": 69.0,
+      "initial_stock": 7
+    },
+    {
+      "item_id": "HOBBIES_1_237",
+      "space": 2.0,
+      "holding_cost": 0.995,
+      "shortage_cost": 298.5,
+      "initial_stock": 8
+    },
+    {
+      "item_id": "HOBBIES_1_343",
+      "space": 2.0,
+      "holding_cost": 0.8,
+      "shortage_cost": 240.0,
+      "initial_stock": 5
+    },
+    {
+      "item_id": "HOBBIES_2_115",
+      "space": 2.0,
+      "holding_cost": 0.725,
+      "shortage_cost": 217.5,
+      "initial_stock": 4
+    },
+    {
+      "item_id": "HOBBIES_2_100",
+      "space": 2.0,
+      "holding_cost": 0.56,
+      "shortage_cost": 168.0,
+      "initial_stock": 3
+    },
+    {
+      "item_id": "HOUSEHOLD_1_259",
+      "space": 3.0,
+      "holding_cost": 0.485,
+      "shortage_cost": 145.5,
+      "initial_stock": 11
+    },
+    {
+      "item_id": "HOUSEHOLD_1_025",
+      "space": 3.0,
+      "holding_cost": 0.28,
+      "shortage_cost": 84.0,
+      "initial_stock": 5
+    },
+    {
+      "item_id": "HOUSEHOLD_2_199",
+      "space": 3.0,
+      "holding_cost": 0.625,
+      "shortage_cost": 187.5,
+      "initial_stock": 6
+    },
+    {
+      "item_id": "HOUSEHOLD_2_062",
+      "space": 3.0,
+      "holding_cost": 0.67,
+      "shortage_cost": 201.0,
+      "initial_stock": 3
+    }
+  ],
+  "suppliers": [
+    {
+      "supplier_id": "S1",
+      "name": "ร้านส่งใกล้ร้าน",
+      "lead_days": 1,
+      "shipping_cost": 450.0,
+      "distance_km": 8.0,
+      "offers": [
+        {
+          "item_id": "FOODS_1_067",
+          "price": 55.0,
+          "min_qty": 1
+        },
+        {
+          "item_id": "FOODS_1_075",
+          "price": 47.3,
+          "min_qty": 1
+        },
+        {
+          "item_id": "FOODS_2_082",
+          "price": 50.6,
+          "min_qty": 1
+        },
+        {
+          "item_id": "FOODS_2_335",
+          "price": 37.4,
+          "min_qty": 1
+        },
+        {
+          "item_id": "FOODS_3_201",
+          "price": 44.0,
+          "min_qty": 1
+        },
+        {
+          "item_id": "FOODS_3_520",
+          "price": 50.6,
+          "min_qty": 1
+        },
+        {
+          "item_id": "HOBBIES_1_237",
+          "price": 218.9,
+          "min_qty": 1
+        },
+        {
+          "item_id": "HOBBIES_1_343",
+          "price": 176.0,
+          "min_qty": 1
+        },
+        {
+          "item_id": "HOBBIES_2_115",
+          "price": 159.5,
+          "min_qty": 1
+        },
+        {
+          "item_id": "HOBBIES_2_100",
+          "price": 123.2,
+          "min_qty": 1
+        }
+      ]
+    },
+    {
+      "supplier_id": "S2",
+      "name": "ศูนย์กระจายสินค้าภูมิภาค",
+      "lead_days": 3,
+      "shipping_cost": 300.0,
+      "distance_km": 60.0,
+      "offers": [
+        {
+          "item_id": "FOODS_1_067",
+          "price": 50.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "FOODS_1_075",
+          "price": 43.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "FOODS_2_082",
+          "price": 46.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "FOODS_2_335",
+          "price": 34.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "FOODS_3_201",
+          "price": 40.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "FOODS_3_520",
+          "price": 46.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "HOBBIES_1_237",
+          "price": 199.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "HOBBIES_1_343",
+          "price": 160.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "HOBBIES_2_115",
+          "price": 145.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "HOBBIES_2_100",
+          "price": 112.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "HOUSEHOLD_1_259",
+          "price": 97.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "HOUSEHOLD_1_025",
+          "price": 56.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "HOUSEHOLD_2_199",
+          "price": 125.0,
+          "min_qty": 5
+        },
+        {
+          "item_id": "HOUSEHOLD_2_062",
+          "price": 134.0,
+          "min_qty": 5
+        }
+      ]
+    },
+    {
+      "supplier_id": "S3",
+      "name": "ผู้ค้าส่งรายใหญ่",
+      "lead_days": 6,
+      "shipping_cost": 240.0,
+      "distance_km": 220.0,
+      "offers": [
+        {
+          "item_id": "FOODS_1_067",
+          "price": 46.0,
+          "min_qty": 12
+        },
+        {
+          "item_id": "FOODS_1_075",
+          "price": 39.56,
+          "min_qty": 12
+        },
+        {
+          "item_id": "FOODS_2_082",
+          "price": 42.32,
+          "min_qty": 12
+        },
+        {
+          "item_id": "FOODS_2_335",
+          "price": 31.28,
+          "min_qty": 12
+        },
+        {
+          "item_id": "FOODS_3_201",
+          "price": 36.8,
+          "min_qty": 12
+        },
+        {
+          "item_id": "FOODS_3_520",
+          "price": 42.32,
+          "min_qty": 12
+        },
+        {
+          "item_id": "HOUSEHOLD_1_259",
+          "price": 89.24,
+          "min_qty": 12
+        },
+        {
+          "item_id": "HOUSEHOLD_1_025",
+          "price": 51.52,
+          "min_qty": 12
+        },
+        {
+          "item_id": "HOUSEHOLD_2_199",
+          "price": 115.0,
+          "min_qty": 12
+        },
+        {
+          "item_id": "HOUSEHOLD_2_062",
+          "price": 123.28,
+          "min_qty": 12
+        }
+      ]
+    }
+  ],
+  "initial_inbound": []
+}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}พยากรณ์ยอดขาย{% endblock %}
+{% block heading %}พยากรณ์ยอดขาย 14 วัน{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>{{ item or "ทุกสินค้า (รวม)" }}</h2>
+    <span class="hint">ย้อนหลัง 56 วัน + ข้างหน้า 14 วัน · หน่วย: ชิ้น/วัน</span>
+    <div class="spacer"></div>
+    <form method="get" action="/forecast">
+      <select name="item" data-autosubmit>
+        <option value="">ทุกสินค้า (รวม)</option>
+        {% for i in items %}<option value="{{ i }}" {{ 'selected' if i == item }}>{{ i }}</option>{% endfor %}
+      </select>
+    </form>
+    <form method="post" action="/forecast/run"><button class="btn light" data-busy="กำลังพยากรณ์…">{{ icon('refresh') }}พยากรณ์ใหม่</button></form>
+    <a class="btn ghost" href="/forecast/export.csv">{{ icon('download') }}ส่งออก CSV</a>
+  </div>
+  <div class="legend" style="margin-bottom:10px">
+    <span><i style="background:#2563EB"></i>ยอดขายจริง</span>
+    <span style="color:#7C3AED"><i class="dash"></i><span style="color:#475569">พยากรณ์ย้อนหลัง 14 วัน (โมเดลไม่เห็นยอดช่วงนี้)</span></span>
+    <span><i style="background:#7C3AED"></i>พยากรณ์ 14 วันข้างหน้า</span>
+  </div>
+  <div class="chart-box"><canvas id="fcChart"></canvas></div>
+</section>
+
+<section class="grid grid-3">
+  <div class="card kpi">
+    <div class="kpi-icon tone-secondary">{{ icon('trend') }}</div>
+    <div>
+      <div class="kpi-label">พยากรณ์รวม 14 วัน{{ ' (' ~ item ~ ')' if item }}</div>
+      {% set rows = table|selectattr('item_id', 'equalto', item)|list if item else table %}
+      <div class="kpi-value">{{ rows|sum(attribute='total')|num(1) }}<small>หน่วย</small></div>
+      <div class="kpi-delta">เฉลี่ย {{ (rows|sum(attribute='total') / 14)|num(1) }} หน่วย/วัน</div>
+    </div>
+  </div>
+  <div class="card kpi">
+    <div class="kpi-icon tone-primary">{{ icon('target') }}</div>
+    <div>
+      <div class="kpi-label">ตรวจย้อนหลัง 14 วันล่าสุด</div>
+      {% if bt %}
+      <div class="kpi-value">{{ bt.mae|num(2) }}<small>MAE หน่วย/วัน</small></div>
+      <div class="kpi-delta">จริง {{ bt.actual_sum|num }} · พยากรณ์ {{ bt.forecast_sum|num(1) }} หน่วย ({{ 'มากไป' if bt.bias > 0 else 'น้อยไป' }} {{ bt.bias|abs|num(2) }}/วัน)</div>
+      {% else %}<div class="kpi-value muted" style="font-size:18px">ประวัติไม่พอ</div>{% endif %}
+    </div>
+  </div>
+  <div class="card kpi">
+    <div class="kpi-icon tone-success">{{ icon('layers') }}</div>
+    <div>
+      <div class="kpi-label">โมเดลที่ใช้</div>
+      <div class="kpi-value" style="font-size:22px">LightGBM</div>
+      <div class="kpi-delta">ฝึกครั้งเดียวด้วยข้อมูลถึง {{ model.trained_on_targets_until|thai_date }} ไม่ฝึกใหม่ตอนใช้งาน</div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>ตารางพยากรณ์รายวัน</h2><span class="hint">หน่วย/วัน (ทศนิยมคือค่าคาดหมาย เช่น 0.6 = ราว 3 ชิ้นใน 5 วัน)</span>
+  </div>
+  {% if table %}
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th>สินค้า</th>{% for d in dates %}<th class="num">{{ d|short_date }}</th>{% endfor %}<th class="num">รวม</th></tr></thead>
+    <tbody>
+    {% for r in table %}
+    <tr {% if r.item_id == item %}style="background:#F5F3FF"{% endif %}>
+      <td><div class="item-cell"><b><a href="/forecast?item={{ r.item_id }}">{{ r.label }}</a></b><span>{{ r.category_th }}</span></div></td>
+      {% for v in r['values'] %}<td class="num">{{ v|num(1) }}</td>{% endfor %}
+      <td class="num"><b>{{ r.total|num(1) }}</b></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">ยังไม่มีพยากรณ์ — กด "พยากรณ์ใหม่" หรืออัปโหลดข้อมูลยอดขาย</div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>ความคลาดเคลื่อนย้อนหลัง 14 วันรายสินค้า</h2><span class="hint">พยากรณ์จากวันที่ก่อนหน้า 14 วัน แล้วเทียบกับยอดขายจริง</span></div>
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th>สินค้า</th><th class="num">ขายจริง</th><th class="num">พยากรณ์</th><th class="num">MAE</th><th class="num">ค่าเอนเอียง</th></tr></thead>
+    <tbody>
+    {% for r in bt_items %}
+    <tr><td>{{ r.item_id }}</td><td class="num">{{ r.actual_sum|num }}</td><td class="num">{{ r.forecast_sum|num(1) }}</td>
+      <td class="num">{{ r.mae|num(2) }}</td><td class="num">{{ '%+.2f'|format(r.bias) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="note">ช่วง 14 วันเป็นตัวอย่างสั้น ผลการประเมินที่ใช้สรุปงานวิจัยอยู่ในหน้า <a href="/reports">รายงาน</a></p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>salesChart("fcChart", {{ chart|tojson }});</script>
+{% endblock %}

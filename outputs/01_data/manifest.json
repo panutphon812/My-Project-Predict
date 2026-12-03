@@ -1,0 +1,57 @@
+{
+  "config": {
+    "store_id": "CA_1",
+    "departments": [
+      "FOODS_1",
+      "FOODS_2",
+      "FOODS_3",
+      "HOBBIES_1",
+      "HOBBIES_2",
+      "HOUSEHOLD_1",
+      "HOUSEHOLD_2"
+    ],
+    "main_items_per_dept": 2,
+    "heldout_items_per_dept": 1,
+    "min_history_days": 1095,
+    "recent_window_days": 365,
+    "max_zero_run_recent": 56,
+    "min_recent_mean": 0.3,
+    "horizon": 14,
+    "train_end": "2015-06-30",
+    "validation_end": "2015-12-31",
+    "test_end": "2016-05-22",
+    "origin_step_days": 7,
+    "min_lookback_days": 56,
+    "seed": 812
+  },
+  "source_files": {
+    "sales_train_evaluation.csv": "4b4a47c44c38380d2a9168216fea8c9ff2f31b1ddb772f8a0995952a038b8aa0",
+    "calendar.csv": "d12b5914ef03e66649adf5dd9e996e6602251c22b7a6af8f1f7e3aa12f8860f5"
+  },
+  "data_checks": "passed",
+  "main_items": [
+    "FOODS_1_067",
+    "FOODS_1_075",
+    "FOODS_2_082",
+    "FOODS_2_335",
+    "FOODS_3_201",
+    "FOODS_3_520",
+    "HOBBIES_1_237",
+    "HOBBIES_1_343",
+    "HOBBIES_2_115",
+    "HOBBIES_2_100",
+    "HOUSEHOLD_1_259",
+    "HOUSEHOLD_1_025",
+    "HOUSEHOLD_2_199",
+    "HOUSEHOLD_2_062"
+  ],
+  "heldout_items": [
+    "FOODS_1_081",
+    "FOODS_2_289",
+    "FOODS_3_118",
+    "HOBBIES_1_309",
+    "HOBBIES_2_007",
+    "HOUSEHOLD_1_520",
+    "HOUSEHOLD_2_030"
+  ]
+}

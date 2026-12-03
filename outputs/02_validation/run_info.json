@@ -1,0 +1,19 @@
+{
+  "train_rows": 300790,
+  "validation_rows": 4900,
+  "lightgbm_prelim_params": {
+    "objective": "tweedie",
+    "tweedie_variance_power": 1.2,
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "min_data_in_leaf": 100,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "n_estimators": 400,
+    "verbose": -1
+  },
+  "fit_seconds": 2.119485800008988,
+  "predict_seconds": 0.020938400004524738,
+  "note": "ผลเบื้องต้นเพื่อตรวจกระบวนการ ยังไม่ปรับค่าการฝึก และยังไม่ใช้ชุดทดสอบ"
+}

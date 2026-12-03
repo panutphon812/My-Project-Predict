@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}อัปโหลดข้อมูล{% endblock %}
+{% block heading %}อัปโหลดข้อมูลยอดขาย{% endblock %}
+{% block content %}
+{% if errors %}
+<div class="alert error">{{ icon('alert') }}<div><b>ไฟล์ {{ filename }} ไม่ผ่านการตรวจสอบ — ยังไม่ได้บันทึกข้อมูลใด ๆ</b>
+  <ul>{% for e in errors[:30] %}<li>{{ e }}</li>{% endfor %}{% if errors|length > 30 %}<li>และอีก {{ errors|length - 30 }} ข้อ</li>{% endif %}</ul></div></div>
+{% endif %}
+{% if result %}
+<div class="alert {{ 'warn' if result.forecast_errors or result.oversold else 'ok' }}">{{ icon('check') }}<div>
+  <b>{{ 'เพิ่มข้อมูล' if result.mode == 'append' else 'นำเข้า' }} {{ result.filename }} สำเร็จ</b> — {{ result.rows|num }} แถว, {{ result.n_items }} สินค้า, {{ result.first|thai_date }}{% if result.last != result.first %} ถึง {{ result.last|thai_date }}{% endif %}
+  {% if result.notes %}<br>หมายเหตุ: {{ result.notes|join(' · ') }}{% endif %}
+  {% if result.mode == 'append' and result.stock_updated %}
+  <br>หักสต็อกตามยอดขายแล้ว {{ result.sold|num }} หน่วย{% if result.received %} · รับสินค้าที่ถึงกำหนดเข้าสต็อก {{ result.received|length }} รายการ ({{ result.received|sum(attribute='qty') }} หน่วย){% endif %}
+  {% if result.oversold %}<br>ยอดขายมากกว่าสต็อกในระบบ: {% for i, q in result.oversold.items() %}{{ i }} เกิน {{ q }}{{ ', ' if not loop.last }}{% endfor %} หน่วย — ตั้งสต็อกเป็น 0 แล้ว กรุณานับสต็อกจริงและแก้ในหน้า <a href="/inventory">จัดการสินค้า</a>{% endif %}
+  {% elif result.mode == 'append' %}<br>ไม่ได้แก้สต็อก (เลือกไม่หักสต็อก){% endif %}
+  {% if result.new_items %}<br>สินค้าใหม่ {{ result.new_items|length }} รายการ ({{ result.new_items[:6]|join(', ') }}{{ '…' if result.new_items|length > 6 }}) — กรุณาตั้งราคา/ผู้จำหน่ายในหน้า <a href="/settings">การตั้งค่า</a> และสต็อกในหน้า <a href="/inventory">จัดการสินค้า</a>{% endif %}
+  {% if result.forecast_errors %}<br>พยากรณ์ไม่สำเร็จ: {{ result.forecast_errors|join('; ') }}{% else %}<br>พยากรณ์ 14 วันใหม่เรียบร้อย · แผนจัดซื้อเดิมถูกล้าง <a href="/planning">ไปคำนวณแผนใหม่ →</a>{% endif %}
+</div></div>
+{% endif %}
+
+
+<section class="grid grid-main">
+  <div class="card">
+    <div class="card-head"><h2>เลือกไฟล์ CSV</h2></div>
+    <form method="post" action="/upload" enctype="multipart/form-data">
+      <div class="stat-list" style="margin-bottom:16px">
+        <label class="choice"><input type="radio" name="mode" value="append" {{ 'checked' if mode != 'replace' }}>
+          <span><b>เพิ่มวันใหม่ต่อท้าย</b> (ใช้งานประจำวัน) — ไฟล์มีเฉพาะวันหลัง {{ current.b|thai_date }} ครบทุกสินค้า</span></label>
+        <label class="choice" style="margin-left:28px"><input type="checkbox" name="update_stock" value="1" {{ 'checked' if update_stock }}>
+          <span>หักสต็อกตามยอดขายของวันใหม่ และรับสินค้าระหว่างขนส่งที่ถึงกำหนดเข้าสต็อก</span></label>
+        <label class="choice"><input type="radio" name="mode" value="replace" {{ 'checked' if mode == 'replace' }}>
+          <span><b>แทนที่ข้อมูลทั้งหมด</b> — ใช้เมื่อเริ่มร้านใหม่หรือเพิ่มสินค้าใหม่ (ยอดขายเดิมถูกลบ สต็อกไม่เปลี่ยน)</span></label>
+      </div>
+      <div class="dropzone">
+        {{ icon('upload') }}
+        <p style="margin:8px 0 14px">ไฟล์ยอดขายรายวัน (CSV, UTF-8)</p>
+        <input type="file" name="file" accept=".csv,text/csv" required>
+      </div>
+      <div class="actions" style="margin-top:16px">
+        <button class="btn" data-busy="กำลังตรวจและพยากรณ์…">{{ icon('upload') }}ตรวจสอบและนำเข้า</button>
+        <a class="btn light" href="/upload/sample.csv">{{ icon('download') }}ข้อมูลปัจจุบันทั้งหมด</a>
+        <a class="btn ghost" href="/upload/demo-next.csv">{{ icon('calendar') }}ไฟล์สาธิต: ยอดขายจริงวันถัดไป</a>
+      </div>
+      <p class="note">ไฟล์สาธิตคือยอดขายจริงของ M5 วันถัดจากวันล่าสุด (ข้อมูลตัวอย่างเก็บ 16–22 พ.ค. 2016 ไว้ให้ลองเพิ่มทีละวัน)</p>
+    </form>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>ข้อมูลในระบบตอนนี้</h2></div>
+    <div class="stat-list">
+      <div class="stat-row"><span>จำนวนแถว</span><b>{{ current.n|num }}</b></div>
+      <div class="stat-row"><span>จำนวนสินค้า</span><b>{{ current.i }}</b></div>
+      <div class="stat-row"><span>ช่วงวันที่</span><b>{{ current.a|thai_date }} – {{ current.b|thai_date }}</b></div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>รูปแบบไฟล์และการตรวจสอบ</h2></div>
+  <div class="grid grid-2">
+    <div>
+      <p style="margin-top:0">หนึ่งแถวต่อสินค้าต่อวัน มี 3 คอลัมน์:</p>
+      <div class="table-wrap"><table class="compact">
+        <thead><tr><th>date</th><th>item_id</th><th class="num">sales</th></tr></thead>
+        <tbody><tr><td>2016-05-21</td><td>FOODS_1_067</td><td class="num">3</td></tr>
+        <tr><td>2016-05-22</td><td>FOODS_1_067</td><td class="num">0</td></tr>
+        <tr><td>2016-05-22</td><td>HOBBIES_1_237</td><td class="num">1</td></tr></tbody>
+      </table></div>
+      <p class="note">sales คือจำนวนหน่วยที่ขาย (ไม่ใช่ยอดเงิน) วันที่ไม่มีขายให้ใส่ 0</p>
+    </div>
+    <ul class="checklist" style="margin:0">
+      <li>มีคอลัมน์ date, item_id, sales ครบ</li>
+      <li>วันที่เป็น 2016-05-22 หรือ 22/05/2016 (ปี พ.ศ. แปลงให้อัตโนมัติ) และรหัสสินค้าไม่ว่าง</li>
+      <li>จำนวนขายเป็นจำนวนเต็ม ไม่ว่าง ไม่ติดลบ</li>
+      <li>ไม่มีแถวซ้ำ (สินค้า + วันที่เดียวกัน)</li>
+      <li>วันที่ของแต่ละสินค้าต่อเนื่อง ไม่ขาดวัน</li>
+      <li>แต่ละสินค้ามีประวัติอย่างน้อย 56 วัน (โหมดแทนที่)</li>
+      <li>โหมดเพิ่ม: เริ่มวันถัดจากข้อมูลเดิมพอดี ไม่ซ้ำ ไม่เว้นวัน ครบทุกสินค้าเดิม</li>
+      <li>ทุกสินค้ามีข้อมูลถึงวันล่าสุดเดียวกัน</li>
+      <li>ผ่านแล้วพยากรณ์ 14 วันด้วยโมเดลที่บันทึกไว้ทันที (ไม่ฝึกใหม่)</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

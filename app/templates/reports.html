@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}รายงาน{% endblock %}
+{% block heading %}รายงานผลการทดลอง{% endblock %}
+{% block content %}
+{% if not research.available %}
+<section class="card"><div class="empty">ยังไม่มีผลการทดลอง ให้รันสคริปต์ 06 และ 08 ก่อน</div></section>
+{% else %}
+<div class="alert info">{{ icon('info') }}<div>ตัวเลขในหน้านี้มาจากการทดลองของปริญญานิพนธ์ (ข้อมูล M5 ร้าน CA_1, 14 สินค้า) บน<b>ชุดทดสอบ 1 ม.ค.–22 พ.ค. 2016</b> ที่ไม่ได้ใช้ฝึกหรือปรับโมเดล ไม่ได้คำนวณจากข้อมูลที่อัปโหลดภายหลัง</div></div>
+
+<section class="grid grid-main">
+  <div class="card">
+    <div class="card-head"><h2>ความแม่นยำการพยากรณ์ (ชุดทดสอบ)</h2><span class="hint">19 จุดเริ่ม × 14 วัน × 14 สินค้า</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>วิธี</th><th class="num">MAE</th><th class="num">RMSE</th><th class="num">MASE</th><th class="num">ค่าเอนเอียง</th></tr></thead>
+      <tbody>{% for r in research.overall|sort(attribute='MASE') %}
+      <tr {% if r.method == 'lightgbm' %}style="background:#F5F3FF"{% endif %}>
+        <td>{{ r.label }}</td><td class="num">{{ r.MAE|num(3) }}</td><td class="num">{{ r.RMSE|num(3) }}</td>
+        <td class="num"><b>{{ r.MASE|num(3) }}</b></td><td class="num">{{ '%+.3f'|format(r.bias) }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <p class="note">MAE = คลาดเฉลี่ยกี่หน่วยต่อวัน · MASE &lt; 1 แปลว่าดีกว่าการใช้ยอดวันเดียวกันของสัปดาห์ก่อน · ค่าเอนเอียงติดลบ = พยากรณ์ต่ำกว่าจริง
+      · Ridge มี MASE ต่ำกว่าเล็กน้อยแต่พยากรณ์ต่ำกว่าจริงมากกว่า จึงเลือก LightGBM ใช้งาน (ผลจัดซื้อด้านล่างยืนยันว่าขาดของน้อยกว่า)</p>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>สินค้าที่ไม่ได้ใช้ฝึก</h2><span class="hint">7 สินค้ากันไว้</span></div>
+    <div class="table-wrap"><table class="compact">
+      <thead><tr><th>วิธี</th><th class="num">MAE</th><th class="num">MASE</th></tr></thead>
+      <tbody>{% for r in research.heldout|sort(attribute='MASE') %}
+      <tr><td>{{ r.label }}</td><td class="num">{{ r.MAE|num(3) }}</td><td class="num">{{ r.MASE|num(3) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="note">โมเดลไม่ใช้รหัสสินค้าเป็นตัวแปร จึงพยากรณ์สินค้าใหม่ที่มีประวัติ ≥ 56 วันได้โดยไม่ต้องฝึกใหม่</p>
+  </div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <div class="card-head"><h2>MAE ตามระยะพยากรณ์ (วันที่ 1–14)</h2></div>
+    <div class="chart-box short"><canvas id="hChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>MASE รายสินค้า</h2><span class="hint">ต่ำกว่าดีกว่า</span></div>
+    <div class="table-wrap" style="max-height:260px;overflow:auto"><table class="compact">
+      <thead><tr><th>สินค้า</th><th class="num">LightGBM</th><th class="num">Ridge</th><th class="num">เฉลี่ย 28 วัน</th><th class="num">Seasonal naive</th></tr></thead>
+      <tbody>{% for r in research.by_item %}
+      <tr><td>{{ r.item_id }}</td>
+        <td class="num {{ 'up' if r.lightgbm < r.moving_avg_28 else 'down' }}"><b>{{ r.lightgbm|num(3) }}</b></td>
+        <td class="num">{{ r.ridge|num(3) }}</td><td class="num">{{ r.moving_avg_28|num(3) }}</td><td class="num">{{ r.seasonal_naive|num(3) }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </div>
+</section>
+
+{% if research.purchase %}
+<section class="card">
+  <div class="card-head"><h2>เปรียบเทียบการจัดซื้อแบบจำลอง 143 วัน (ชุดทดสอบ)</h2>
+    <span class="hint">แผน MILP จากพยากรณ์ เทียบการสั่งทุก 7 วัน · "พยากรณ์สมบูรณ์" คือขอบล่างที่รู้ยอดจริงล่วงหน้า</span></div>
+  <div class="chart-box short" style="margin-bottom:16px"><canvas id="costChart"></canvas></div>
+  <div class="table-wrap"><table class="compact">
+    <thead><tr><th>สถานการณ์</th><th>วิธี</th><th class="num">ต้นทุนรวม (บาท)</th><th class="num">เทียบสั่งทุก 7 วัน</th><th class="num">ค่าขนส่ง</th><th class="num">ค่าเสียโอกาส</th><th class="num">ขาด (%)</th><th class="num">พื้นที่สูงสุด (%)</th></tr></thead>
+    <tbody>{% for r in research.purchase %}
+    <tr {% if 'LightGBM' in r['วิธี'] %}style="background:#F5F3FF"{% endif %}>
+      <td>{{ r['สถานการณ์'] }}</td><td>{{ r['วิธี'] }}</td><td class="num">{{ r['ต้นทุนรวม']|num }}</td>
+      <td class="num {{ 'up' if r['เทียบรอบ 7 วัน (%)'] < 0 else ('down' if r['เทียบรอบ 7 วัน (%)'] > 0 else '') }}">{{ '%+.1f'|format(r['เทียบรอบ 7 วัน (%)']) }}%</td>
+      <td class="num">{{ r['ค่าขนส่ง']|num }}</td><td class="num">{{ r['ค่าเสียโอกาส']|num }}</td>
+      <td class="num">{{ r['ขาด (%)']|num(1) }}</td><td class="num">{{ r['พื้นที่สูงสุด (%)']|num(1) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if research.adjusted %}
+  <details style="margin-top:14px"><summary>ต้นทุนหลังหักมูลค่าสต็อกปลายช่วง</summary>
+    <div class="table-wrap"><table class="compact">
+      <thead><tr><th>สถานการณ์</th><th>วิธี</th><th class="num">ต้นทุนรวม</th><th class="num">มูลค่าของเหลือ</th><th class="num">ต้นทุนสุทธิ</th><th class="num">เทียบ 7 วัน (%)</th></tr></thead>
+      <tbody>{% for r in research.adjusted %}<tr><td>{{ r.scenario }}</td><td>{{ r.policy }}</td><td class="num">{{ r.total_cost|num }}</td><td class="num">{{ r.end_value|num }}</td><td class="num">{{ r.adjusted|num }}</td><td class="num">{{ r.vs7 if r.vs7 == r.vs7 else '-' }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endif %}
+</section>
+
+<section class="grid grid-2">
+  <div class="card"><div class="card-head"><h2>องค์ประกอบต้นทุน</h2></div><img class="figure" src="/figures/08_purchase_test/fig_cost_breakdown.png" alt="องค์ประกอบต้นทุน"></div>
+  <div class="card"><div class="card-head"><h2>พื้นที่ที่ใช้รายวัน</h2></div><img class="figure" src="/figures/08_purchase_test/fig_space_used.png" alt="พื้นที่ที่ใช้"></div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if research.available %}
+<script>
+const byH = {{ research.by_h|tojson }};
+const names = { lightgbm: "LightGBM", ridge: "Ridge", moving_avg_28: "เฉลี่ย 28 วัน", seasonal_naive: "Seasonal naive" };
+const colors = { lightgbm: SS.secondary, ridge: SS.warning, moving_avg_28: SS.success, seasonal_naive: SS.neutral };
+simpleChart("hChart", "line", Array.from({ length: 14 }, (_, i) => "วันที่ " + (i + 1)),
+  Object.keys(names).filter(k => byH[k]).map(k => ({ label: names[k], data: byH[k], borderColor: colors[k],
+    backgroundColor: colors[k], tension: .3, pointRadius: 2, borderWidth: k === "lightgbm" ? 3 : 1.6 })),
+  { scales: { x: { grid: { display: false } }, y: { grid: { color: SS.grid }, title: { display: true, text: "MAE (หน่วย/วัน)" } } } });
+{% if research.purchase %}
+const pur = {{ research.purchase|tojson }};
+const scen = [...new Set(pur.map(r => r["สถานการณ์"]))];
+const meth = [...new Set(pur.map(r => r["วิธี"]))];
+const mcol = [SS.secondary, SS.warning, SS.neutral, SS.success];
+simpleChart("costChart", "bar", scen, meth.map((m, k) => ({ label: m, backgroundColor: mcol[k % 4], borderRadius: 6,
+  data: scen.map(s => (pur.find(r => r["สถานการณ์"] === s && r["วิธี"] === m) || {})["ต้นทุนรวม"]) })),
+  { scales: { x: { grid: { display: false } }, y: { beginAtZero: false, suggestedMin: 150000, grid: { color: SS.grid },
+    title: { display: true, text: "บาท" } } } });
+{% endif %}
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{
+  "opened_at": "2026-12-03T09:26:09",
+  "frozen_models_sha256": "470527c97128eef97b3242780593d831ef3bb26bf725b3c8c25774650b599ed9",
+  "model_sha256": {
+    "lightgbm": "85d876ad2e958709f5deb21a7cea2a35b9a0e87a0c3a75bc99c528180ea8c7d8",
+    "ridge": "ab752753b27670aa0db342bc7c1d4b00ca8d5e723f9670271e822b734be4f7f4"
+  },
+  "test_targets": [
+    "2016-01-01",
+    "2016-05-19"
+  ],
+  "test_origins": 19,
+  "rows_main": 3724,
+  "rows_heldout": 1862,
+  "note": "เปิดชุดทดสอบครั้งแรกหลังตรึงโมเดล ห้ามปรับโมเดลจากผลนี้"
+}
