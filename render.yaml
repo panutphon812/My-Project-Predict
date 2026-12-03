@@ -1,0 +1,16 @@
+# ตั้งค่า deploy บน Render (แผนฟรี) — ข้อมูลเก็บใน Supabase ผ่าน env var DATABASE_URL
+# ห้ามใส่รหัสผ่านในไฟล์นี้: ใส่ DATABASE_URL ในหน้า Environment ของ Render เท่านั้น
+services:
+  - type: web
+    name: stocksight
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: DATABASE_URL
+        sync: false
